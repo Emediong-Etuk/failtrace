@@ -3,8 +3,10 @@ import type { CommandRun } from '../shared/types';
 import { redact } from '../shared/redact';
 
 const BASE = process.env.FAILTRACE_RUNNER_CHECKPOINT ?? 'base-v1';
+if (!/^[\w-]{1,64}$/.test(BASE)) throw new Error('invalid checkpoint name');
 /** When the trusted checkpoint was taken. The server sets this, so a replacement cannot copy it. */
 const BASE_AT = process.env.FAILTRACE_RUNNER_CHECKPOINT_AT ?? '';
+const DIRTY = '/var/lib/failtrace-dirty';
 const CONTROL = '/.sprite/api.sock';
 /** The Sprites API refuses to be reached through a connector, so this link uses a token that works on the runner Sprite only. */
 const API = 'https://api.sprites.dev/v1/sprites/failtrace-runner';
@@ -24,16 +26,23 @@ export class Runner {
   /** Locking first also wakes the Sprite: a paused one cannot be restored. */
   async reset() {
     await this.lock();
-    const list = await request('Runner', (API + '/checkpoints'), { headers: HEAD }).then((r) => r.json()) as { id: string; create_time: string }[];
-    const base = list.find((c) => c.id === BASE);
-    if (!base || (BASE_AT && base.create_time !== BASE_AT)) throw new UpstreamError('Runner', 500, 'the clean checkpoint is missing or was replaced, so no repository code will run');
-    await request('Runner', (API + '/restore'), { method: 'POST', headers: HEAD, body: JSON.stringify({ id: BASE }), timeoutMs: 60_000 }).then((r) => r.text());
+    const l = await this.exec(['/.sprite/bin/sprite-env', 'checkpoint', 'list'], { user: 'root' });
+    const base = (JSON.parse(l.stdout || '{}').checkpoints as { local_id: string; created_at: number }[] | undefined)?.find((c) => c.local_id === BASE);
+    if (!base || (BASE_AT && base.created_at !== Date.parse(BASE_AT))) throw new UpstreamError('Runner', 500, 'the clean checkpoint is missing or was replaced, so no repository code will run');
+    // Fly refuses its restore endpoint to a token this narrow, so the runner restores itself, just after this command ends.
+    // The marker file proves the disk really went back: only a completed restore removes it.
+    const sh = (c: string, timeoutMs: number) => this.exec(['sh', '-c', c], { user: 'root', timeoutMs, slackMs: 1000 });
+    await sh(`touch ${DIRTY} && (setsid sh -c "sleep 0.3; /.sprite/bin/sprite-env checkpoint restore ${BASE}" >/dev/null 2>&1 </dev/null &)`, 10_000);
+    for (const end = Date.now() + 45_000; ; await new Promise((r) => setTimeout(r, 400))) {
+      if ((await sh(`test ! -e ${DIRTY}`, 2000).catch(() => null))?.exit_status === 0) break;
+      if (Date.now() > end) throw new UpstreamError('Runner', 504, 'the clean checkpoint was not restored, so no repository code will run');
+    }
     await this.lock();
   }
 
-  async exec(argv: string[], o: { user?: string; dir?: string; env?: Record<string, string>; timeoutMs?: number } = {}): Promise<Exec> {
+  async exec(argv: string[], o: { user?: string; dir?: string; env?: Record<string, string>; timeoutMs?: number; slackMs?: number } = {}): Promise<Exec> {
     const timeout = Math.min(o.timeoutMs ?? 30_000, 600_000);
-    const r = await request('Runner', (API + '/exec'), { method: 'POST', headers: HEAD, retry: false, timeoutMs: timeout + 20_000, body: JSON.stringify({ argv, user: o.user ?? 'job', dir: o.dir, env: o.env, timeout_ms: timeout, max_output_bytes: 2_000_000, stream: false }) });
+    const r = await request('Runner', (API + '/exec'), { method: 'POST', headers: HEAD, retry: false, timeoutMs: timeout + (o.slackMs ?? 20_000), body: JSON.stringify({ argv, user: o.user ?? 'job', dir: o.dir, env: o.env, timeout_ms: timeout, max_output_bytes: 2_000_000, stream: false }) });
     let out: Exec | null = null, timedOut = false;
     for (const l of (await r.text()).split('\n')) { if (!l.trim()) continue; const e = JSON.parse(l); if (e.type === 'exec') out = { exit_status: e.exit_status, stdout: e.stdout ?? '', stderr: e.stderr ?? '', timedOut: false }; if (JSON.stringify(e).includes('exec_timeout')) timedOut = true; }
     if (timedOut) return { exit_status: null, stdout: out?.stdout ?? '', stderr: out?.stderr ?? '', timedOut: true };

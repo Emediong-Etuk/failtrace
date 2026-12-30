@@ -15,7 +15,7 @@ export const LOG = ['##[group]Run node test/cart.test.js', '##[endgroup]', 'node
 export const GOOD = { path: 'src/cart.js', find: 'subtotal + discount', replace: 'subtotal - discount' };
 export const answer = (edits: object[] | null, over: object = {}) => ({ action: 'final', paths: [], pattern: '', diagnosis: { summary: 'The discount is added instead of subtracted.', root_cause: 'total() uses + where it needs -.', category: 'test-failure', observations: [{ text: 'The test expected 90 and got 110.', evidence: ['E1'] }, { text: 'Made-up claim', evidence: ['E99'] }], hypotheses: [], uncertainties: [], confidence: 'high', fix: edits && { explanation: 'Subtract the discount.', expected_result: 'The test passes.', side_effects: 'None', edits }, ...over } });
 
-export type Opts = { replies?: unknown[]; down?: string[]; missing?: string[]; files?: Record<string, string>; log?: string; github503?: number; unlocked?: boolean; swapped?: boolean };
+export type Opts = { replies?: unknown[]; down?: string[]; missing?: string[]; files?: Record<string, string>; log?: string; github503?: number; unlocked?: boolean; swapped?: boolean; stuck?: boolean };
 export function world(o: Opts = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'ft-')); const files = { ...FILES, ...o.files };
   for (const [f, c] of Object.entries(files)) { mkdirSync(path.dirname(path.join(root, 'src/r', f)), { recursive: true }); writeFileSync(path.join(root, 'src/r', f), c); }
@@ -26,10 +26,11 @@ export function world(o: Opts = {}) {
   const conns = [['github', 'gh', 'GitHub'], ['pinecone', 'pc', 'Pinecone'], ['custom_api', 'or', 'openrouter']].filter((c) => !o.missing?.includes(c[1]!)).map(([provider, id, display_name]) => ({ provider, display_name, gateway_base_url: `http://sprite.internal/v1/gateway/${provider}/${id}` }));
   const runner = async (url: string, init: any) => {
       if (o.down?.includes('run')) return J({ error: 'down' }, 400); const p = new URL(url).pathname;
-      if (p.endsWith('/restore')) { if (!execs.length) return J({ error: 'sprite_not_running' }, 400); rmSync(job, { recursive: true, force: true }); rmSync(`${root}/tmp`, { recursive: true, force: true }); mkdirSync(job, { recursive: true }); mkdirSync(`${root}/tmp`); return J({ type: 'complete' }); }
-      if (p.endsWith('/checkpoints')) return J([{ id: 'base-v1', create_time: o.swapped ? 'later' : 'T0' }]);
       if (p.includes('/fs/write')) { writeFileSync(local(new URL(url).searchParams.get('path')!), Buffer.from(init.body)); return J({}); }
-      if (p.endsWith('/exec')) { const b = JSON.parse(init.body); execs.push(b); if (b.argv.join(' ').includes('api.sock')) return new Response(JSON.stringify({ type: 'exec', exit_status: b.user === 'job' && o.unlocked ? 1 : 0, stdout: '', stderr: '' }) + '\n'); const argv = b.argv.map(local); const r = spawnSync(argv[0], argv.slice(1), { cwd: b.dir ? local(b.dir) : root, env: { ...b.env, PATH: process.env.PATH, HOME: job }, encoding: 'utf8', timeout: 30_000 }); return new Response(JSON.stringify({ type: 'exec', exit_status: r.status, stdout: r.stdout, stderr: r.stderr }) + '\n'); }
+      if (p.endsWith('/exec')) { const b = JSON.parse(init.body); execs.push(b); const line = b.argv.join(' ');
+        if (line.includes('checkpoint restore')) { if (!o.stuck) { rmSync(job, { recursive: true, force: true }); rmSync(`${root}/tmp`, { recursive: true, force: true }); mkdirSync(job, { recursive: true }); mkdirSync(`${root}/tmp`); } return new Response('{"type":"exec","exit_status":0}\n'); }
+        if (line.includes('failtrace-dirty')) return new Response(`{"type":"exec","exit_status":${o.stuck ? 1 : 0}}\n`);
+        if (b.argv.includes('checkpoint')) return new Response(JSON.stringify({ type: 'exec', exit_status: 0, stderr: '', stdout: JSON.stringify({ checkpoints: [{ local_id: 'base-v1', created_at: o.swapped ? 2 : 1 }] }) }) + '\n'); if (b.argv.join(' ').includes('api.sock')) return new Response(JSON.stringify({ type: 'exec', exit_status: b.user === 'job' && o.unlocked ? 1 : 0, stdout: '', stderr: '' }) + '\n'); const argv = b.argv.map(local); const r = spawnSync(argv[0], argv.slice(1), { cwd: b.dir ? local(b.dir) : root, env: { ...b.env, PATH: process.env.PATH, HOME: job }, encoding: 'utf8', timeout: 30_000 }); return new Response(JSON.stringify({ type: 'exec', exit_status: r.status, stdout: r.stdout, stderr: r.stderr }) + '\n'); }
       throw new Error('unhandled ' + url);
   };
   const fetch = async (u: string | URL, init: any = {}) => {

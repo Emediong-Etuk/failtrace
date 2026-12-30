@@ -29,7 +29,7 @@ flowchart LR
 2. The web app sends a signed job. The agent saves it to its own disk before answering, so a restart resumes it.
 3. The agent reads the run, its log and commit, then extracts the error and a fingerprint of it.
 4. It searches Pinecone twice, by meaning (dense) and by exact terms (sparse), and merges the two rankings. A matching fingerprint and a verified fix rank higher.
-5. It restores the runner to the `base-v1` checkpoint, installs dependencies and runs the step that failed. "Reproduced" means the same error came back, not just any failure.
+5. It locks the runner's control socket, restores the `base-v1` checkpoint and locks the socket again. If any of that cannot be proven, no repository code runs. Then it installs dependencies and runs the step that failed. "Reproduced" means the same error came back, not just any failure.
 6. The model may read files and search text, up to six steps, then must answer in a fixed format. Claims without real evidence are moved to "inferred".
 7. The fix is applied in the runner and the failing step runs again. If the failure was never reproduced, the fix is labelled untested, because a pass would prove nothing. A failed fix gets one corrected attempt.
 8. The incident is stored as **unverified**. Nothing goes to GitHub until a person approves, and then only as a draft pull request.
