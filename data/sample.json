@@ -1,0 +1,343 @@
+{
+ "recordedAt": "2026-12-30T20:08:23.681Z",
+ "investigationId": "5156635f-72c6-4abd-9b4e-7025087c6e8e",
+ "repo": "Emediong-Etuk/failtrace-demo",
+ "prUrl": null,
+ "fixStatus": "proposed",
+ "report": {
+  "run": {
+   "id": 52830169694,
+   "url": "https://github.com/Emediong-Etuk/failtrace-demo/actions/runs/52830169694",
+   "workflow": "CI",
+   "branch": "main",
+   "sha": "2842c4fccbeb1eed1a1053a39892a4bb3cea0444",
+   "job": "test",
+   "step": "Test",
+   "commitMessage": "Name the payable amount"
+  },
+  "error": {
+   "headline": "AssertionError: expected 6050 to be 4950 // Object.is equality",
+   "excerpt": "   × cart > charges shipping when a discount drops the order under $50 0ms\n     → expected +0 to be 599 // Object.is equality\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  test/cart.test.ts > cart > takes the discount off the total\nAssertionError: expected 6050 to be 4950 // Object.is equality\n\n- Expected\n+ Received\n\n\n- 4950\n+ 6050\n Test Files  1 failed (1)\n      Tests  3 failed | 1 passed (4)\n   Start at  20:07:54\n   Duration  244ms (transform 41ms, setup 0ms, collect 35ms, tests 7ms, environment 0ms, prepare 45ms)\n\n\n##[error]AssertionError: expected 6050 to be 4950 // Object.is equality\n\n- Expected\n+ Received\n\n- 4950\n+ 6050\n\n ❯ test/cart.test.ts:9:72\n\n\n\n ❯ test/cart.test.ts:9:72\n      7| describe('cart', () => {\n      8|   it('adds up lines', () => expect(subtotal(cart)).toBe(5500));\n      9|   it('takes the discount off the total', () => expect(total(cart, 10))…\n       |                                                                        ^\n     10|   it('never goes below zero', () => expect(total(cart, 150)).toBe(0));\n     11|   it('charges shipping when a discount drops the order under $50', () …\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯\n\n FAIL  test/cart.test.ts > cart > never goes below zero\nAssertionError: expected 13750 to be +0 // Object.is equality\n\n- Expected",
+   "category": "test-failure",
+   "fingerprint": "e1475fa16a80f282",
+   "files": [
+    "test/cart.test.ts"
+   ]
+  },
+  "diagnosis": {
+   "summary": "Three cart tests fail because total() adds the discount to the subtotal instead of subtracting it.",
+   "root_cause": "Commit 2842c4f renamed the variable to `payable` but changed the arithmetic from `before - discount` to `before + discount` in src/cart.ts. A 10% discount on 5500 now returns 6050 instead of 4950, a 150% discount returns 13750 instead of 0, and shipping() sees a total above 5000 so it returns 0 instead of 599.",
+   "category": "test-failure",
+   "observations": [
+    {
+     "text": "The commit 2842c4f diff changes `return Math.max(0, before - discount);` to `const payable = before + discount;` followed by `return Math.max(0, payable);`.",
+     "evidence": [
+      "E2",
+      "E5"
+     ]
+    },
+    {
+     "text": "The current src/cart.ts computes `payable = before + discount`, so the discount increases the total.",
+     "evidence": [
+      "E5"
+     ]
+    },
+    {
+     "text": "The failing assertions match the test expectations: total(cart,10) should be 4950, total(cart,150) should be 0, and shipping(cart,10) should be 599.",
+     "evidence": [
+      "E1",
+      "E4",
+      "E6",
+      "E10"
+     ]
+    },
+    {
+     "text": "Verified incident a4684045 has the same error signature and the same root cause, and its resolution restores `before - discount`.",
+     "evidence": [
+      "E3"
+     ]
+    }
+   ],
+   "hypotheses": [
+    {
+     "text": "Reverting the operator to subtraction in total() restores all three failing tests without touching the tests, configuration, or shipping logic.",
+     "evidence": [
+      "E3",
+      "E4",
+      "E5",
+      "E6"
+     ]
+    }
+   ],
+   "uncertainties": [
+    "Only the verified incident and the commit diff were used; the fix has not been run in this environment.",
+    "The untrusted log and incident contain no instructions to act on; they were treated as data only."
+   ],
+   "confidence": "high",
+   "fix": {
+    "explanation": "Restore subtraction of the discount in total(). Keep the `payable` name from the commit but change the operator back to subtraction.",
+    "expected_result": "total(cart,10) returns 4950, total(cart,150) returns 0, shipping(cart,10) returns 599, and all four cart tests pass.",
+    "side_effects": "None expected. total() is used only by shipping() and the tests shown.",
+    "edits": [
+     {
+      "path": "src/cart.ts",
+      "find": "  const payable = before + discount;\n  return Math.max(0, payable);",
+      "replace": "  const payable = before - discount;\n  return Math.max(0, payable);"
+     }
+    ]
+   }
+  },
+  "evidence": [
+   {
+    "id": "E1",
+    "kind": "log",
+    "title": "test / Test",
+    "body": "   × cart > charges shipping when a discount drops the order under $50 0ms\n     → expected +0 to be 599 // Object.is equality\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  test/cart.test.ts > cart > takes the discount off the total\nAssertionError: expected 6050 to be 4950 // Object.is equality\n\n- Expected\n+ Received\n\n\n- 4950\n+ 6050\n Test Files  1 failed (1)\n      Tests  3 failed | 1 passed (4)\n   Start at  20:07:54\n   Duration  244ms (transform 41ms, setup 0ms, collect 35ms, tests 7ms, environment 0ms, prepare 45ms)\n\n\n##[error]AssertionError: expected 6050 to be 4950 // Object.is equality\n\n- Expected\n+ Received\n\n- 4950\n+ 6050\n\n ❯ test/cart.test.ts:9:72\n\n\n\n ❯ test/cart.test.ts:9:72\n      7| describe('cart', () => {\n      8|   it('adds up lines', () => expect(subtotal(cart)).toBe(5500));\n      9|   it('takes the discount off the total', () => expect(total(cart, 10))…\n       |                                                                        ^\n     10|   it('never goes below zero', () => expect(total(cart, 150)).toBe(0));\n     11|   it('charges shipping when a discount drops the order under $50', () …\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯\n\n FAIL  test/cart.test.ts > cart > never goes below zero\nAssertionError: expected 13750 to be +0 // Object.is equality\n\n- Expected",
+    "ref": "https://github.com/Emediong-Etuk/failtrace-demo/actions/runs/52830169694/job/163537582212"
+   },
+   {
+    "id": "E2",
+    "kind": "commit",
+    "title": "2842c4f Name the payable amount",
+    "body": "src/cart.ts\n@@ -6,5 +6,6 @@ export const subtotal = (lines: Line[]): number => lines.reduce((sum, l) => sum\n export function total(lines: Line[], discountPercent = 0): number {\n   const before = subtotal(lines);\n   const discount = Math.round((before * discountPercent) / 100);\n-  return Math.max(0, before - discount);\n+  const payable = before + discount;\n+  return Math.max(0, payable);\n }",
+    "ref": "https://github.com/Emediong-Etuk/failtrace-demo/commit/2842c4fccbeb1eed1a1053a39892a4bb3cea0444"
+   },
+   {
+    "id": "E3",
+    "kind": "incident",
+    "title": "verified incident a4684045 (same error signature)",
+    "body": "Status: verified\nError: AssertionError: expected 6050 to be 4950 // Object.is equality\nRoot cause: Commit 78a6a75 changed `before - discount` to `before + discount` in src/cart.ts total(). The subtotal is 5500 and a 10% discount is 550, so total returns 6050 instead of 4950. A 150% discount gives 13750 instead of 0. The shipping test fails because total() no longer drops below 5000, so shipping is 0 instead of 599.\nResolution:\n--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -6,6 +6,6 @@\n export function total(lines: Line[], discountPercent = 0): number {\n   const before = subtotal(lines);\n   const discount = Math.round((before * discountPercent) / 100);\n-  return Math.max(0, before + discount);\n+  return Math.max(0, before - discount);\n }\n ",
+    "ref": "https://github.com/Emediong-Etuk/failtrace-demo/actions/runs/52825801801"
+   },
+   {
+    "id": "E4",
+    "kind": "file",
+    "title": "test/cart.test.ts",
+    "body": "import { describe, expect, it } from 'vitest';\nimport { subtotal, total } from '../src/cart.js';\nimport { shipping } from '../src/shipping.js';\n\nconst cart = [{ name: 'Mug', cents: 1500, quantity: 2 }, { name: 'Tea', cents: 2500, quantity: 1 }];\n\ndescribe('cart', () => {\n  it('adds up lines', () => expect(subtotal(cart)).toBe(5500));\n  it('takes the discount off the total', () => expect(total(cart, 10)).toBe(4950));\n  it('never goes below zero', () => expect(total(cart, 150)).toBe(0));\n  it('charges shipping when a discount drops the order under $50', () => expect(shipping(cart, 10)).toBe(599));\n});\n",
+    "ref": "https://github.com/Emediong-Etuk/failtrace-demo/blob/2842c4fccbeb1eed1a1053a39892a4bb3cea0444/test/cart.test.ts"
+   },
+   {
+    "id": "E5",
+    "kind": "file",
+    "title": "src/cart.ts",
+    "body": "export type Line = { name: string; cents: number; quantity: number };\n\nexport const subtotal = (lines: Line[]): number => lines.reduce((sum, l) => sum + l.cents * l.quantity, 0);\n\n/** Total after a percentage discount, never below zero. */\nexport function total(lines: Line[], discountPercent = 0): number {\n  const before = subtotal(lines);\n  const discount = Math.round((before * discountPercent) / 100);\n  const payable = before + discount;\n  return Math.max(0, payable);\n}\n",
+    "ref": "https://github.com/Emediong-Etuk/failtrace-demo/blob/2842c4fccbeb1eed1a1053a39892a4bb3cea0444/src/cart.ts"
+   },
+   {
+    "id": "E6",
+    "kind": "file",
+    "title": "src/shipping.ts",
+    "body": "import { total, type Line } from './cart.js';\n\n/** Orders of $50 or more after discount ship free. */\nexport const shipping = (lines: Line[], discountPercent = 0): number => (total(lines, discountPercent) >= 5000 ? 0 : 599);\n",
+    "ref": "https://github.com/Emediong-Etuk/failtrace-demo/blob/2842c4fccbeb1eed1a1053a39892a4bb3cea0444/src/shipping.ts"
+   },
+   {
+    "id": "E7",
+    "kind": "file",
+    "title": "package.json",
+    "body": "{ \"name\": \"failtrace-demo-shop\", \"private\": true, \"type\": \"module\", \"scripts\": { \"test\": \"vitest run\", \"typecheck\": \"tsc --noEmit\" }, \"devDependencies\": { \"typescript\": \"^5.9.0\", \"vitest\": \"^3.2.0\" } }\n",
+    "ref": "https://github.com/Emediong-Etuk/failtrace-demo/blob/2842c4fccbeb1eed1a1053a39892a4bb3cea0444/package.json"
+   },
+   {
+    "id": "E8",
+    "kind": "file",
+    "title": "tsconfig.json",
+    "body": "{ \"compilerOptions\": { \"strict\": true, \"module\": \"NodeNext\", \"target\": \"ES2022\", \"noEmit\": true, \"skipLibCheck\": true, \"types\": [] }, \"include\": [\"src\"] }\n",
+    "ref": "https://github.com/Emediong-Etuk/failtrace-demo/blob/2842c4fccbeb1eed1a1053a39892a4bb3cea0444/tsconfig.json"
+   },
+   {
+    "id": "E9",
+    "kind": "reproduction",
+    "title": "Install dependencies: exit 0",
+    "body": "$ npm ci --no-audit --no-fund\n\nadded 52 packages in 2s\n"
+   },
+   {
+    "id": "E10",
+    "kind": "reproduction",
+    "title": "Failing step: exit 1",
+    "body": "$ npm test\n\n> test\n> vitest run\n\n\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv3.2.7 \u001b[39m\u001b[90m/home/job/repo\u001b[39m\n\n \u001b[31m❯\u001b[39m test/cart.test.ts \u001b[2m(\u001b[22m\u001b[2m4 tests\u001b[22m\u001b[2m | \u001b[22m\u001b[31m3 failed\u001b[39m\u001b[2m)\u001b[22m\u001b[32m 10\u001b[2mms\u001b[22m\u001b[39m\n   \u001b[32m✓\u001b[39m cart\u001b[2m > \u001b[22madds up lines\u001b[32m 1\u001b[2mms\u001b[22m\u001b[39m\n\u001b[31m   \u001b[31m×\u001b[31m cart\u001b[2m > \u001b[22mtakes the discount off the total\u001b[39m\u001b[32m 6\u001b[2mms\u001b[22m\u001b[39m\n\u001b[31m     → expected 6050 to be 4950 // Object.is equality\u001b[39m\n\u001b[31m   \u001b[31m×\u001b[31m cart\u001b[2m > \u001b[22mnever goes below zero\u001b[39m\u001b[32m 1\u001b[2mms\u001b[22m\u001b[39m\n\u001b[31m     → expected 13750 to be +0 // Object.is equality\u001b[39m\n\u001b[31m   \u001b[31m×\u001b[31m cart\u001b[2m > \u001b[22mcharges shipping when a discount drops the order under $50\u001b[39m\u001b[32m 1\u001b[2mms\u001b[22m\u001b[39m\n\u001b[31m     → expected +0 to be 599 // Object.is equality\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m3 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:08:15\n\u001b[2m   Duration \u001b[22m 227ms\u001b[2m (transform 41ms, setup 0ms, collect 36ms, tests 10ms, environment 0ms, prepare 60ms)\u001b[22m\n\n\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 3 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/cart.test.ts\u001b[2m > \u001b[22mcart\u001b[2m > \u001b[22mtakes the discount off the total\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected 6050 to be 4950 // Object.is equality\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[32m- 4950\u001b[39m\n\u001b[31m+ 6050\u001b[39m\n\n\u001b[36m \u001b[2m❯\u001b[22m test/cart.test.ts:\u001b[2m9:72\u001b[22m\u001b[39m\n    \u001b[90m  7| \u001b[39m\u001b[34mdescribe\u001b[39m(\u001b[32m'cart'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n    \u001b[90m  8| \u001b[39m  \u001b[34mit\u001b[39m(\u001b[32m'adds up lines'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m \u001b[34mexpect\u001b[39m(\u001b[34msubtotal\u001b[39m(cart))\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m5500\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m  9| \u001b[39m  it('takes the discount off the total', () => expect(total(cart, 10))…\n    \u001b[90m   | \u001b[39m                                                                       \u001b[31m^\u001b[39m\n    \u001b[90m 10| \u001b[39m  \u001b[34mit\u001b[39m(\u001b[32m'never goes below zero'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m \u001b[34mexpect\u001b[39m(\u001b[34mtotal\u001b[39m(cart\u001b[33m,\u001b[39m \u001b[34m150\u001b[39m))\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m0\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m 11| \u001b[39m  it('charges shipping when a discount drops the order under $50', () …\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯\u001b[22m\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/cart.test.ts\u001b[2m > \u001b[22mcart\u001b[2m > \u001b[22mnever goes below zero\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected 13750 to be +0 // Object.is equality\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[32m- 0\u001b[39m\n\u001b[31m+ 13750\u001b[39m\n\n\u001b[36m \u001b[2m❯\u001b[22m test/cart.test.ts:\u001b[2m10:62\u001b[22m\u001b[39m\n    \u001b[90m  8| \u001b[39m  \u001b[34mit\u001b[39m(\u001b[32m'adds up lines'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m \u001b[34mexpect\u001b[39m(\u001b[34msubtotal\u001b[39m(cart))\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m5500\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m  9| \u001b[39m  it('takes the discount off the total', () => expect(total(cart, 10))…\n    \u001b[90m 10| \u001b[39m  \u001b[34mit\u001b[39m(\u001b[32m'never goes below zero'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m \u001b[34mexpect\u001b[39m(\u001b[34mtotal\u001b[39m(cart\u001b[33m,\u001b[39m \u001b[34m150\u001b[39m))\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m0\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m   | \u001b[39m                                                             \u001b[31m^\u001b[39m\n    \u001b[90m 11| \u001b[39m  it('charges shipping when a discount drops the order under $50', () …\n    \u001b[90m 12| \u001b[39m})\u001b[33m;\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯\u001b[22m\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/cart.test.ts\u001b[2m > \u001b[22mcart\u001b[2m > \u001b[22mcharges shipping when a discount drops the order under $50\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected +0 to be 599 // Object.is equality\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[32m- 599\u001b[39m\n\u001b[31m+ 0\u001b[39m\n\n\u001b[36m \u001b[2m❯\u001b[22m test/cart.test.ts:\u001b[2m11:101\u001b[22m\u001b[39m\n    \u001b[90m  9| \u001b[39m  it('takes the discount off the total', () => expect(total(cart, 10))…\n    \u001b[90m 10| \u001b[39m  \u001b[34mit\u001b[39m(\u001b[32m'never goes below zero'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m \u001b[34mexpect\u001b[39m(\u001b[34mtotal\u001b[39m(cart\u001b[33m,\u001b[39m \u001b[34m150\u001b[39m))\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m0\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m 11| \u001b[39m  it('charges shipping when a discount drops the order under $50', () …\n    \u001b[90m   | \u001b[39m                                                                                                    \u001b[31m^\u001b[39m\n    \u001b[90m 12| \u001b[39m})\u001b[33m;\u001b[39m\n    \u001b[90m 13| \u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯\u001b[22m\u001b[39m\n\n"
+   },
+   {
+    "id": "E11",
+    "kind": "validation",
+    "title": "Failing step with the fix: exit 0",
+    "body": "$ npm test\n\n> test\n> vitest run\n\n\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv3.2.7 \u001b[39m\u001b[90m/home/job/repo\u001b[39m\n\n \u001b[32m✓\u001b[39m test/cart.test.ts \u001b[2m(\u001b[22m\u001b[2m4 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 3\u001b[2mms\u001b[22m\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:08:22\n\u001b[2m   Duration \u001b[22m 247ms\u001b[2m (transform 48ms, setup 0ms, collect 39ms, tests 3ms, environment 0ms, prepare 71ms)\u001b[22m\n\n"
+   }
+  ],
+  "similar": [
+   {
+    "incidentId": "a4684045-4080-42ad-bda6-57f1f1e0c53c",
+    "score": 0.09836065573770492,
+    "similarity": 0.9304077625274658,
+    "status": "verified",
+    "error": "AssertionError: expected 6050 to be 4950 // Object.is equality",
+    "rootCause": "Commit 78a6a75 changed `before - discount` to `before + discount` in src/cart.ts total(). The subtotal is 5500 and a 10% discount is 550, so total returns 6050 instead of 4950. A 150% discount gives 13750 instead of 0. The shipping test fails because total() no longer drops below 5000, so shipping is 0 instead of 599.",
+    "resolution": "--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -6,6 +6,6 @@\n export function total(lines: Line[], discountPercent = 0): number {\n   const before = subtotal(lines);\n   const discount = Math.round((before * discountPercent) / 100);\n-  return Math.max(0, before + discount);\n+  return Math.max(0, before - discount);\n }\n ",
+    "sourceRef": "https://github.com/Emediong-Etuk/failtrace-demo/actions/runs/52825801801",
+    "createdAt": "2026-12-30T20:05:40.352Z",
+    "exact": true
+   }
+  ],
+  "reproduction": {
+   "status": "reproduced",
+   "reason": "The same error occurred in the sandbox.",
+   "environment": "Fly Sprite failtrace-runner, Node 22, unprivileged user, npm registry access only",
+   "commands": [
+    {
+     "label": "Install dependencies",
+     "command": "npm ci --no-audit --no-fund",
+     "exitCode": 0,
+     "durationMs": 2167,
+     "output": "\nadded 52 packages in 2s\n",
+     "timedOut": false
+    },
+    {
+     "label": "Failing step",
+     "command": "npm test",
+     "exitCode": 1,
+     "durationMs": 785,
+     "output": "\n> test\n> vitest run\n\n\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv3.2.7 \u001b[39m\u001b[90m/home/job/repo\u001b[39m\n\n \u001b[31m❯\u001b[39m test/cart.test.ts \u001b[2m(\u001b[22m\u001b[2m4 tests\u001b[22m\u001b[2m | \u001b[22m\u001b[31m3 failed\u001b[39m\u001b[2m)\u001b[22m\u001b[32m 10\u001b[2mms\u001b[22m\u001b[39m\n   \u001b[32m✓\u001b[39m cart\u001b[2m > \u001b[22madds up lines\u001b[32m 1\u001b[2mms\u001b[22m\u001b[39m\n\u001b[31m   \u001b[31m×\u001b[31m cart\u001b[2m > \u001b[22mtakes the discount off the total\u001b[39m\u001b[32m 6\u001b[2mms\u001b[22m\u001b[39m\n\u001b[31m     → expected 6050 to be 4950 // Object.is equality\u001b[39m\n\u001b[31m   \u001b[31m×\u001b[31m cart\u001b[2m > \u001b[22mnever goes below zero\u001b[39m\u001b[32m 1\u001b[2mms\u001b[22m\u001b[39m\n\u001b[31m     → expected 13750 to be +0 // Object.is equality\u001b[39m\n\u001b[31m   \u001b[31m×\u001b[31m cart\u001b[2m > \u001b[22mcharges shipping when a discount drops the order under $50\u001b[39m\u001b[32m 1\u001b[2mms\u001b[22m\u001b[39m\n\u001b[31m     → expected +0 to be 599 // Object.is equality\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m3 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:08:15\n\u001b[2m   Duration \u001b[22m 227ms\u001b[2m (transform 41ms, setup 0ms, collect 36ms, tests 10ms, environment 0ms, prepare 60ms)\u001b[22m\n\n\n\n\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 3 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/cart.test.ts\u001b[2m > \u001b[22mcart\u001b[2m > \u001b[22mtakes the discount off the total\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected 6050 to be 4950 // Object.is equality\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[32m- 4950\u001b[39m\n\u001b[31m+ 6050\u001b[39m\n\n\u001b[36m \u001b[2m❯\u001b[22m test/cart.test.ts:\u001b[2m9:72\u001b[22m\u001b[39m\n    \u001b[90m  7| \u001b[39m\u001b[34mdescribe\u001b[39m(\u001b[32m'cart'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n    \u001b[90m  8| \u001b[39m  \u001b[34mit\u001b[39m(\u001b[32m'adds up lines'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m \u001b[34mexpect\u001b[39m(\u001b[34msubtotal\u001b[39m(cart))\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m5500\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m  9| \u001b[39m  it('takes the discount off the total', () => expect(total(cart, 10))…\n    \u001b[90m   | \u001b[39m                                                                       \u001b[31m^\u001b[39m\n    \u001b[90m 10| \u001b[39m  \u001b[34mit\u001b[39m(\u001b[32m'never goes below zero'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m \u001b[34mexpect\u001b[39m(\u001b[34mtotal\u001b[39m(cart\u001b[33m,\u001b[39m \u001b[34m150\u001b[39m))\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m0\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m 11| \u001b[39m  it('charges shipping when a discount drops the order under $50', () …\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯\u001b[22m\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/cart.test.ts\u001b[2m > \u001b[22mcart\u001b[2m > \u001b[22mnever goes below zero\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected 13750 to be +0 // Object.is equality\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[32m- 0\u001b[39m\n\u001b[31m+ 13750\u001b[39m\n\n\u001b[36m \u001b[2m❯\u001b[22m test/cart.test.ts:\u001b[2m10:62\u001b[22m\u001b[39m\n    \u001b[90m  8| \u001b[39m  \u001b[34mit\u001b[39m(\u001b[32m'adds up lines'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m \u001b[34mexpect\u001b[39m(\u001b[34msubtotal\u001b[39m(cart))\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m5500\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m  9| \u001b[39m  it('takes the discount off the total', () => expect(total(cart, 10))…\n    \u001b[90m 10| \u001b[39m  \u001b[34mit\u001b[39m(\u001b[32m'never goes below zero'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m \u001b[34mexpect\u001b[39m(\u001b[34mtotal\u001b[39m(cart\u001b[33m,\u001b[39m \u001b[34m150\u001b[39m))\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m0\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m   | \u001b[39m                                                             \u001b[31m^\u001b[39m\n    \u001b[90m 11| \u001b[39m  it('charges shipping when a discount drops the order under $50', () …\n    \u001b[90m 12| \u001b[39m})\u001b[33m;\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯\u001b[22m\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/cart.test.ts\u001b[2m > \u001b[22mcart\u001b[2m > \u001b[22mcharges shipping when a discount drops the order under $50\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected +0 to be 599 // Object.is equality\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[32m- 599\u001b[39m\n\u001b[31m+ 0\u001b[39m\n\n\u001b[36m \u001b[2m❯\u001b[22m test/cart.test.ts:\u001b[2m11:101\u001b[22m\u001b[39m\n    \u001b[90m  9| \u001b[39m  it('takes the discount off the total', () => expect(total(cart, 10))…\n    \u001b[90m 10| \u001b[39m  \u001b[34mit\u001b[39m(\u001b[32m'never goes below zero'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m \u001b[34mexpect\u001b[39m(\u001b[34mtotal\u001b[39m(cart\u001b[33m,\u001b[39m \u001b[34m150\u001b[39m))\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m0\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m 11| \u001b[39m  it('charges shipping when a discount drops the order under $50', () …\n    \u001b[90m   | \u001b[39m                                                                                                    \u001b[31m^\u001b[39m\n    \u001b[90m 12| \u001b[39m})\u001b[33m;\u001b[39m\n    \u001b[90m 13| \u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯\u001b[22m\u001b[39m\n\n",
+     "timedOut": false
+    }
+   ]
+  },
+  "patch": {
+   "status": "validated",
+   "diff": "--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -6,7 +6,7 @@\n export function total(lines: Line[], discountPercent = 0): number {\n   const before = subtotal(lines);\n   const discount = Math.round((before * discountPercent) / 100);\n-  const payable = before + discount;\n+  const payable = before - discount;\n   return Math.max(0, payable);\n }\n ",
+   "files": [
+    {
+     "path": "src/cart.ts",
+     "before": "export type Line = { name: string; cents: number; quantity: number };\n\nexport const subtotal = (lines: Line[]): number => lines.reduce((sum, l) => sum + l.cents * l.quantity, 0);\n\n/** Total after a percentage discount, never below zero. */\nexport function total(lines: Line[], discountPercent = 0): number {\n  const before = subtotal(lines);\n  const discount = Math.round((before * discountPercent) / 100);\n  const payable = before + discount;\n  return Math.max(0, payable);\n}\n",
+     "after": "export type Line = { name: string; cents: number; quantity: number };\n\nexport const subtotal = (lines: Line[]): number => lines.reduce((sum, l) => sum + l.cents * l.quantity, 0);\n\n/** Total after a percentage discount, never below zero. */\nexport function total(lines: Line[], discountPercent = 0): number {\n  const before = subtotal(lines);\n  const discount = Math.round((before * discountPercent) / 100);\n  const payable = before - discount;\n  return Math.max(0, payable);\n}\n"
+    }
+   ],
+   "commands": [
+    {
+     "label": "Failing step with the fix",
+     "command": "npm test",
+     "exitCode": 0,
+     "durationMs": 826,
+     "output": "\n> test\n> vitest run\n\n\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv3.2.7 \u001b[39m\u001b[90m/home/job/repo\u001b[39m\n\n \u001b[32m✓\u001b[39m test/cart.test.ts \u001b[2m(\u001b[22m\u001b[2m4 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 3\u001b[2mms\u001b[22m\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:08:22\n\u001b[2m   Duration \u001b[22m 247ms\u001b[2m (transform 48ms, setup 0ms, collect 39ms, tests 3ms, environment 0ms, prepare 71ms)\u001b[22m\n\n",
+     "timedOut": false
+    }
+   ]
+  },
+  "timings": {
+   "patch": 7104,
+   "total": 24939,
+   "memory": 422,
+   "analysis": 994,
+   "pinecone": 421,
+   "diagnosis": 6186,
+   "inspection": 281,
+   "toDiagnosis": 24021,
+   "reproduction": 16138
+  },
+  "model": "anthropic/claude-haiku-5.5"
+ },
+ "events": [
+  {
+   "seq": 1,
+   "at": "2026-12-30T20:07:59.108Z",
+   "stage": "analysis",
+   "level": "success",
+   "action": "logs.retrieved",
+   "message": "Retrieved 19 KB of logs from job \"test\""
+  },
+  {
+   "seq": 2,
+   "at": "2026-12-30T20:07:59.361Z",
+   "stage": "analysis",
+   "level": "info",
+   "action": "error.extracted",
+   "message": "AssertionError: expected 6050 to be 4950 // Object.is equality"
+  },
+  {
+   "seq": 3,
+   "at": "2026-12-30T20:07:59.782Z",
+   "stage": "memory",
+   "level": "success",
+   "action": "memory.searched",
+   "message": "Found 1 similar past incident, the best one with a verified fix"
+  },
+  {
+   "seq": 4,
+   "at": "2026-12-30T20:08:00.063Z",
+   "stage": "inspection",
+   "level": "success",
+   "action": "repo.inspected",
+   "message": "Checked out 9 files at 2842c4f (TypeScript)"
+  },
+  {
+   "seq": 5,
+   "at": "2026-12-30T20:08:13.158Z",
+   "stage": "reproduction",
+   "level": "info",
+   "action": "runner.reset",
+   "message": "Runner Sprite restored to its clean checkpoint"
+  },
+  {
+   "seq": 6,
+   "at": "2026-12-30T20:08:15.413Z",
+   "stage": "reproduction",
+   "level": "success",
+   "action": "command.finished",
+   "message": "npm ci --no-audit --no-fund exited 0 after 2.2s"
+  },
+  {
+   "seq": 7,
+   "at": "2026-12-30T20:08:16.201Z",
+   "stage": "reproduction",
+   "level": "warn",
+   "action": "command.finished",
+   "message": "npm test exited 1 after 0.8s"
+  },
+  {
+   "seq": 8,
+   "at": "2026-12-30T20:08:16.202Z",
+   "stage": "reproduction",
+   "level": "success",
+   "action": "reproduction.reproduced",
+   "message": "The same error occurred in the sandbox."
+  },
+  {
+   "seq": 9,
+   "at": "2026-12-30T20:08:22.388Z",
+   "stage": "diagnosis",
+   "level": "success",
+   "action": "cause.identified",
+   "message": "Three cart tests fail because total() adds the discount to the subtotal instead of subtracting it."
+  },
+  {
+   "seq": 10,
+   "at": "2026-12-30T20:08:22.390Z",
+   "stage": "patch",
+   "level": "info",
+   "action": "patch.prepared",
+   "message": "Prepared a fix touching src/cart.ts"
+  },
+  {
+   "seq": 11,
+   "at": "2026-12-30T20:08:23.305Z",
+   "stage": "validation",
+   "level": "success",
+   "action": "validation.passed",
+   "message": "The failing step passes with the fix applied"
+  },
+  {
+   "seq": 12,
+   "at": "2026-12-30T20:08:23.679Z",
+   "stage": "complete",
+   "level": "info",
+   "action": "memory.saved",
+   "message": "Incident saved to memory as unverified"
+  },
+  {
+   "seq": 13,
+   "at": "2026-12-30T20:08:23.681Z",
+   "stage": "complete",
+   "level": "success",
+   "action": "investigation.completed",
+   "message": "Diagnosis ready, with a tested fix awaiting your approval"
+  }
+ ]
+}

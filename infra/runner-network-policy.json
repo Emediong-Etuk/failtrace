@@ -1,0 +1,1 @@
+{"rules":[{"domain":"registry.npmjs.org","action":"allow","methods":["GET","HEAD"]},{"domain":"registry.yarnpkg.com","action":"allow","methods":["GET","HEAD"]},{"domain":"nodejs.org","action":"allow","methods":["GET","HEAD"]}]}

@@ -1,0 +1,4 @@
+import Link from 'next/link';
+import { Status, when } from './ui';
+import type { Investigation } from '@/lib/service';
+export const InvestigationList = ({ items }: { items: Investigation[] }) => <ul className="panel divide-y divide-line overflow-hidden">{items.map((i) => <li key={i.id}><Link href={`/investigations/${i.id}`} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3.5 transition-colors hover:bg-raised"><span className="min-w-0 flex-1 basis-64"><span className="block truncate text-sm">{i.report?.diagnosis.summary ?? i.error ?? `Run ${i.run_id}`}</span><span className="mt-1 block font-mono text-xs text-faint">{i.full_name} · {when(i.created_at)}</span></span><span className="flex gap-2"><Status s={i.status} />{i.fix_status !== 'none' && <Status s={i.fix_status} />}</span></Link></li>)}</ul>;
