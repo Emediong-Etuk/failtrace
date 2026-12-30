@@ -1,7 +1,9 @@
 # Submission text
 
 **Code:** https://github.com/Emediong-Etuk/failtrace
-**Demo:** https://failtrace.fly.dev/demo (live app: https://failtrace.fly.dev)
+**Demo video:** https://youtu.be/xrdNi4uhSEk
+**Technical walkthrough:** https://youtu.be/rfFYF9HQy5E
+**Live app:** https://failtrace.fly.dev
 
 **Description**
 
