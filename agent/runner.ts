@@ -10,7 +10,11 @@ type Exec = { exit_status: number | null; stdout: string; stderr: string; timedO
 /** Runs untrusted repository code in the separate runner Sprite, as an unprivileged user, from a checkpoint restored for every job. */
 export class Runner {
   private async url(p: string) { return `${await connector('runner')}/v1/sprites/failtrace-runner${p}`; }
-  async reset() { await request('Runner', await this.url('/restore'), { method: 'POST', headers: HEAD, body: JSON.stringify({ id: BASE }), timeoutMs: 60_000 }).then((r) => r.text()); }
+  /** A paused Sprite cannot be restored, and running anything wakes it. */
+  async reset() {
+    await this.exec(['true'], { timeoutMs: 45_000 });
+    await request('Runner', await this.url('/restore'), { method: 'POST', headers: HEAD, body: JSON.stringify({ id: BASE }), timeoutMs: 60_000 }).then((r) => r.text());
+  }
 
   async exec(argv: string[], o: { user?: string; dir?: string; env?: Record<string, string>; timeoutMs?: number } = {}): Promise<Exec> {
     const timeout = Math.min(o.timeoutMs ?? 30_000, 600_000);

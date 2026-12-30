@@ -46,9 +46,9 @@ export function world(o: Opts = {}) {
     }
     if (svc === 'or') { prompts.push(JSON.stringify(JSON.parse(init.body).messages)); const r = replies.length > 1 ? replies.shift() : replies[0]; return J({ model: 'sim', choices: [{ message: { content: typeof r === 'string' ? r : JSON.stringify(r) } }] }); }
     if (svc === 'run') {
-      if (p.endsWith('/restore')) { rmSync(job, { recursive: true, force: true }); rmSync(`${root}/tmp`, { recursive: true, force: true }); mkdirSync(job, { recursive: true }); mkdirSync(`${root}/tmp`); return J({ type: 'complete' }); }
+      if (p.endsWith('/restore')) { if (!execs.length) return J({ error: 'sprite_not_running' }, 400); rmSync(job, { recursive: true, force: true }); rmSync(`${root}/tmp`, { recursive: true, force: true }); mkdirSync(job, { recursive: true }); mkdirSync(`${root}/tmp`); return J({ type: 'complete' }); }
       if (p.includes('/fs/write')) { writeFileSync(local(new URL(url).searchParams.get('path')!), Buffer.from(init.body)); return J({}); }
-      if (p.endsWith('/exec')) { const b = JSON.parse(init.body); execs.push(b); const argv = b.argv.map(local); const r = spawnSync(argv[0], argv.slice(1), { cwd: b.dir ? local(b.dir) : job, env: { ...b.env, PATH: process.env.PATH, HOME: job }, encoding: 'utf8', timeout: 30_000 }); return new Response(JSON.stringify({ type: 'exec', exit_status: r.status, stdout: r.stdout, stderr: r.stderr }) + '\n'); }
+      if (p.endsWith('/exec')) { const b = JSON.parse(init.body); execs.push(b); const argv = b.argv.map(local); const r = spawnSync(argv[0], argv.slice(1), { cwd: b.dir ? local(b.dir) : root, env: { ...b.env, PATH: process.env.PATH, HOME: job }, encoding: 'utf8', timeout: 30_000 }); return new Response(JSON.stringify({ type: 'exec', exit_status: r.status, stdout: r.stdout, stderr: r.stderr }) + '\n'); }
     }
     throw new Error('unhandled ' + url);
   };
