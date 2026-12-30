@@ -3,7 +3,7 @@ primary_region = 'iad'
 
 [env]
   APP_URL = 'https://failtrace.fly.dev'
-  AGENT_URL = 'https://failtrace-agent-bpdli.sprites.app'
+  AGENT_URL = 'https://http--failtrace-agent--default--emediong-etuk-315.sprites.app'
   CONNECTOR_REPO = 'Emediong-Etuk/failtrace'
 
 [http_service]

@@ -11,7 +11,7 @@ flowchart LR
   A -- connector --> G2[GitHub]
   A -- connector --> P[(Pinecone)]
   A -- connector --> L[Language model]
-  A -- scoped token, via connector --> R[failtrace-runner<br/>Fly Sprite]
+  A -- token limited to this Sprite --> R[failtrace-runner<br/>Fly Sprite]
   R -- GET only --> N[npm registry]
 ```
 
@@ -47,4 +47,5 @@ FailTrace's own repositories (`CONNECTOR_REPO` and names starting with it) are r
 
 - **Sign-in is GitHub only.** The brief asked for registration and recovery; GitHub provides both, and there is no password for FailTrace to leak.
 - **The web app is one Next.js server.** A job queue would add a service without adding reliability here: the database holds the queue and a sweep resends unacknowledged jobs.
+- **The agent holds one token.** Fly does not allow a connector to its own Sprites API, so the agent keeps a 60-day token that works only on `failtrace-runner`. The agent Sprite never runs repository code.
 - **Model access goes through a connector**, so no provider key exists in any process we run.

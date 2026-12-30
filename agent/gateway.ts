@@ -12,9 +12,9 @@ export async function connections(fresh = false): Promise<Conn[]> {
   cache = { at: Date.now(), list: ((await r.json()) as { connections: Conn[] }).connections };
   return cache.list;
 }
-export type ConnectorName = 'github' | 'pinecone' | 'openrouter' | 'runner';
+export type ConnectorName = 'github' | 'pinecone' | 'openrouter';
 export async function connector(name: ConnectorName): Promise<string> {
-  const c = (await connections()).find((c) => name === 'runner' ? c.display_name === 'failtrace-runner-control' : c.provider === name || c.display_name.toLowerCase() === name);
+  const c = (await connections()).find((c) => c.provider === name || c.display_name.toLowerCase() === name);
   if (!c) throw new UpstreamError(name, 503, 'connector is not available to this Sprite (missing, or access revoked)');
   return c.gateway_base_url;
 }

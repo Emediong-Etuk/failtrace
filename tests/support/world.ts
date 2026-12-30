@@ -23,11 +23,20 @@ export function world(o: Opts = {}) {
   const job = path.join(root, 'job'); const calls: string[] = []; const prompts: string[] = []; const execs: { argv: string[]; env: Record<string, string>; user: string }[] = []; const mem = new Map<string, Map<string, any>>(); const replies = [...(o.replies ?? [answer([GOOD])])]; let g503 = o.github503 ?? 0;
   const local = (s: string) => s.replaceAll('/home/job', job).replaceAll('/tmp/', `${root}/tmp/`);
   const J = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
-  const conns = [['github', 'gh', 'GitHub'], ['pinecone', 'pc', 'Pinecone'], ['custom_api', 'or', 'openrouter'], ['custom_api', 'run', 'failtrace-runner-control']].filter((c) => !o.missing?.includes(c[1]!)).map(([provider, id, display_name]) => ({ provider, display_name, gateway_base_url: `http://sprite.internal/v1/gateway/${provider}/${id}` }));
+  const conns = [['github', 'gh', 'GitHub'], ['pinecone', 'pc', 'Pinecone'], ['custom_api', 'or', 'openrouter']].filter((c) => !o.missing?.includes(c[1]!)).map(([provider, id, display_name]) => ({ provider, display_name, gateway_base_url: `http://sprite.internal/v1/gateway/${provider}/${id}` }));
+  const runner = async (url: string, init: any) => {
+      if (o.down?.includes('run')) return J({ error: 'down' }, 400); const p = new URL(url).pathname;
+      if (p.endsWith('/restore')) { if (!execs.length) return J({ error: 'sprite_not_running' }, 400); rmSync(job, { recursive: true, force: true }); rmSync(`${root}/tmp`, { recursive: true, force: true }); mkdirSync(job, { recursive: true }); mkdirSync(`${root}/tmp`); return J({ type: 'complete' }); }
+      if (p.endsWith('/checkpoints')) return J([{ id: 'base-v1', create_time: o.swapped ? 'later' : 'T0' }]);
+      if (p.includes('/fs/write')) { writeFileSync(local(new URL(url).searchParams.get('path')!), Buffer.from(init.body)); return J({}); }
+      if (p.endsWith('/exec')) { const b = JSON.parse(init.body); execs.push(b); if (b.argv.join(' ').includes('api.sock')) return new Response(JSON.stringify({ type: 'exec', exit_status: b.user === 'job' && o.unlocked ? 1 : 0, stdout: '', stderr: '' }) + '\n'); const argv = b.argv.map(local); const r = spawnSync(argv[0], argv.slice(1), { cwd: b.dir ? local(b.dir) : root, env: { ...b.env, PATH: process.env.PATH, HOME: job }, encoding: 'utf8', timeout: 30_000 }); return new Response(JSON.stringify({ type: 'exec', exit_status: r.status, stdout: r.stdout, stderr: r.stderr }) + '\n'); }
+      throw new Error('unhandled ' + url);
+  };
   const fetch = async (u: string | URL, init: any = {}) => {
     const url = String(u); calls.push(`${init.method ?? 'GET'} ${url}`);
     if (url.endsWith('/gateway/list')) return J({ connections: conns });
-    const m = /gateway\/[a-z_]+\/(gh|pc|or|run)(\/.*)$/.exec(url); if (!m) throw new Error('unexpected network call: ' + url); const [, svc, p] = m as unknown as [string, string, string];
+    if (url.startsWith('https://api.sprites.dev/v1/sprites/failtrace-runner')) return runner(url, init);
+    const m = /gateway\/[a-z_]+\/(gh|pc|or)(\/.*)$/.exec(url); if (!m) throw new Error('unexpected network call: ' + url); const [, svc, p] = m as unknown as [string, string, string];
     if (o.down?.includes(svc)) return J({ error: 'down' }, 400);
     if (svc === 'gh') {
       if (g503-- > 0) return J({}, 503);
@@ -45,12 +54,6 @@ export function world(o: Opts = {}) {
       const kind = JSON.parse(init.body).query.filter.kind.$eq; return J({ result: { hits: [...s.values()].filter((r) => r.kind === kind).map(({ _id, ...fields }) => ({ _id, _score: 0.8, fields })) } });
     }
     if (svc === 'or') { prompts.push(JSON.stringify(JSON.parse(init.body).messages)); const r = replies.length > 1 ? replies.shift() : replies[0]; return J({ model: 'sim', choices: [{ message: { content: typeof r === 'string' ? r : JSON.stringify(r) } }] }); }
-    if (svc === 'run') {
-      if (p.endsWith('/restore')) { if (!execs.length) return J({ error: 'sprite_not_running' }, 400); rmSync(job, { recursive: true, force: true }); rmSync(`${root}/tmp`, { recursive: true, force: true }); mkdirSync(job, { recursive: true }); mkdirSync(`${root}/tmp`); return J({ type: 'complete' }); }
-      if (p.endsWith('/checkpoints')) return J([{ id: 'base-v1', create_time: o.swapped ? 'later' : 'T0' }]);
-      if (p.includes('/fs/write')) { writeFileSync(local(new URL(url).searchParams.get('path')!), Buffer.from(init.body)); return J({}); }
-      if (p.endsWith('/exec')) { const b = JSON.parse(init.body); execs.push(b); if (b.argv.join(' ').includes('api.sock')) return new Response(JSON.stringify({ type: 'exec', exit_status: b.user === 'job' && o.unlocked ? 1 : 0, stdout: '', stderr: '' }) + '\n'); const argv = b.argv.map(local); const r = spawnSync(argv[0], argv.slice(1), { cwd: b.dir ? local(b.dir) : root, env: { ...b.env, PATH: process.env.PATH, HOME: job }, encoding: 'utf8', timeout: 30_000 }); return new Response(JSON.stringify({ type: 'exec', exit_status: r.status, stdout: r.stdout, stderr: r.stderr }) + '\n'); }
-    }
     throw new Error('unhandled ' + url);
   };
   return { fetch, calls, prompts, execs, mem, dir: path.join(root, 'work'), dispose: () => { if (existsSync(root)) rmSync(root, { recursive: true, force: true }); } };

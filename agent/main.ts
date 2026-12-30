@@ -74,9 +74,10 @@ const Mem = z.object({ id: z.uuid(), repoId: z.number().int(), namespace: Namesp
 const Read = z.object({ path: z.string().regex(/^\/repos\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(\/(pulls\/\d+|commits\/[0-9a-f]{40}\/check-runs|actions\/runs(\/\d+)?))?(\?[a-z_=&0-9]*)?$/) });
 
 async function health() {
-  const probe = async (name: Parameters<typeof connector>[0], path: string, headers = {}) => { const t = Date.now(); try { const r = await request(name, (await connector(name)) + path, { headers, retry: false, timeoutMs: 8000 }); await r.body?.cancel(); return { ok: true, ms: Date.now() - t }; } catch (e) { return { ok: false, ms: Date.now() - t, error: redact((e as Error).message).slice(0, 120) }; } };
+  const via = (name: Parameters<typeof connector>[0], path: string, headers = {}) => async () => request(name, (await connector(name)) + path, { headers, retry: false, timeoutMs: 8000 });
+  const probe = async (call: () => Promise<Response>) => { const t = Date.now(); try { const r = await call(); await r.body?.cancel(); return { ok: true, ms: Date.now() - t }; } catch (e) { return { ok: false, ms: Date.now() - t, error: redact((e as Error).message).slice(0, 120) }; } };
   await connections(true).catch(() => []);
-  const [github, pinecone, llm, runner] = await Promise.all([probe('github', '/repos/Emediong-Etuk/failtrace'), probe('pinecone', '/indexes', { 'x-pinecone-api-version': '2025-10' }), probe('openrouter', '/key'), probe('runner', '/v1/sprites/failtrace-runner', { 'sprites-api-version': '2026-12-01' })]);
+  const [github, pinecone, llm, runner] = await Promise.all([probe(via('github', '/repos/Emediong-Etuk/failtrace')), probe(via('pinecone', '/indexes', { 'x-pinecone-api-version': '2025-10' })), probe(via('openrouter', '/key')), probe(() => Runner.check())]);
   return { ok: github.ok && pinecone.ok && llm.ok && runner.ok, sprite: 'failtrace-agent', uptimeS: Math.round(process.uptime()), busy: working, queued: [...states.values()].filter((s) => !s.done).length, connectors: { github, pinecone, llm, runner } };
 }
 
