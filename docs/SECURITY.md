@@ -8,6 +8,7 @@
 | Repository code sends data out | Runner may only GET from package registries | Observed: npm GET 200, npm PUT 403, github.com and example.org do not resolve |
 | Reaching cloud metadata | Blocked by Fly's proxy | Observed: 169.254.169.254 refused (400) |
 | One job affects the next | Restored from a clean checkpoint before every job | Observed: restore in 2.5 s |
+| Repository code replaces the clean checkpoint | The Sprite's control socket is closed to repository code before any runs, and the checkpoint's creation time is pinned. If either check fails, nothing runs | Observed: an unprivileged user could delete a checkpoint before this was added, and is refused now. Refusal to run is automated |
 | Runaway commands | Time, output, process and file size limits; unprivileged user | Automated in part (user, environment); limits are set but not stress-tested |
 | Instructions hidden in logs or code | Untrusted text is wrapped in random markers, and the model has no tool that runs, writes or connects | Automated |
 | Model reads secret files | `.env`, keys and paths outside the checkout are refused | Automated |
@@ -30,4 +31,3 @@
 - A database owner could drop the audit trigger. It protects against application bugs, not a hostile administrator.
 - Redaction matches known credential formats. An unusual secret printed to a CI log could pass through, as it already did on GitHub.
 - npm packages run during reproduction. They are contained, not vetted.
-- Whether code running on the runner could tamper with the runner's own checkpoints has not been tested.

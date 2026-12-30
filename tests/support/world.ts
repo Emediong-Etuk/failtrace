@@ -15,7 +15,7 @@ export const LOG = ['##[group]Run node test/cart.test.js', '##[endgroup]', 'node
 export const GOOD = { path: 'src/cart.js', find: 'subtotal + discount', replace: 'subtotal - discount' };
 export const answer = (edits: object[] | null, over: object = {}) => ({ action: 'final', paths: [], pattern: '', diagnosis: { summary: 'The discount is added instead of subtracted.', root_cause: 'total() uses + where it needs -.', category: 'test-failure', observations: [{ text: 'The test expected 90 and got 110.', evidence: ['E1'] }, { text: 'Made-up claim', evidence: ['E99'] }], hypotheses: [], uncertainties: [], confidence: 'high', fix: edits && { explanation: 'Subtract the discount.', expected_result: 'The test passes.', side_effects: 'None', edits }, ...over } });
 
-export type Opts = { replies?: unknown[]; down?: string[]; missing?: string[]; files?: Record<string, string>; log?: string; github503?: number };
+export type Opts = { replies?: unknown[]; down?: string[]; missing?: string[]; files?: Record<string, string>; log?: string; github503?: number; unlocked?: boolean; swapped?: boolean };
 export function world(o: Opts = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'ft-')); const files = { ...FILES, ...o.files };
   for (const [f, c] of Object.entries(files)) { mkdirSync(path.dirname(path.join(root, 'src/r', f)), { recursive: true }); writeFileSync(path.join(root, 'src/r', f), c); }
@@ -47,8 +47,9 @@ export function world(o: Opts = {}) {
     if (svc === 'or') { prompts.push(JSON.stringify(JSON.parse(init.body).messages)); const r = replies.length > 1 ? replies.shift() : replies[0]; return J({ model: 'sim', choices: [{ message: { content: typeof r === 'string' ? r : JSON.stringify(r) } }] }); }
     if (svc === 'run') {
       if (p.endsWith('/restore')) { if (!execs.length) return J({ error: 'sprite_not_running' }, 400); rmSync(job, { recursive: true, force: true }); rmSync(`${root}/tmp`, { recursive: true, force: true }); mkdirSync(job, { recursive: true }); mkdirSync(`${root}/tmp`); return J({ type: 'complete' }); }
+      if (p.endsWith('/checkpoints')) return J([{ id: 'base-v1', create_time: o.swapped ? 'later' : 'T0' }]);
       if (p.includes('/fs/write')) { writeFileSync(local(new URL(url).searchParams.get('path')!), Buffer.from(init.body)); return J({}); }
-      if (p.endsWith('/exec')) { const b = JSON.parse(init.body); execs.push(b); const argv = b.argv.map(local); const r = spawnSync(argv[0], argv.slice(1), { cwd: b.dir ? local(b.dir) : root, env: { ...b.env, PATH: process.env.PATH, HOME: job }, encoding: 'utf8', timeout: 30_000 }); return new Response(JSON.stringify({ type: 'exec', exit_status: r.status, stdout: r.stdout, stderr: r.stderr }) + '\n'); }
+      if (p.endsWith('/exec')) { const b = JSON.parse(init.body); execs.push(b); if (b.argv.join(' ').includes('api.sock')) return new Response(JSON.stringify({ type: 'exec', exit_status: b.user === 'job' && o.unlocked ? 1 : 0, stdout: '', stderr: '' }) + '\n'); const argv = b.argv.map(local); const r = spawnSync(argv[0], argv.slice(1), { cwd: b.dir ? local(b.dir) : root, env: { ...b.env, PATH: process.env.PATH, HOME: job }, encoding: 'utf8', timeout: 30_000 }); return new Response(JSON.stringify({ type: 'exec', exit_status: r.status, stdout: r.stdout, stderr: r.stderr }) + '\n'); }
     }
     throw new Error('unhandled ' + url);
   };

@@ -3,6 +3,9 @@ import type { CommandRun } from '../shared/types';
 import { redact } from '../shared/redact';
 
 const BASE = process.env.FAILTRACE_RUNNER_CHECKPOINT ?? 'base-v1';
+/** When the trusted checkpoint was taken. The server sets this, so a replacement cannot copy it. */
+const BASE_AT = process.env.FAILTRACE_RUNNER_CHECKPOINT_AT ?? '';
+const CONTROL = '/.sprite/api.sock';
 const HEAD = { 'sprites-api-version': '2026-12-01', 'content-type': 'application/json' };
 export const REPO_DIR = '/home/job/repo';
 type Exec = { exit_status: number | null; stdout: string; stderr: string; timedOut: boolean };
@@ -10,10 +13,20 @@ type Exec = { exit_status: number | null; stdout: string; stderr: string; timedO
 /** Runs untrusted repository code in the separate runner Sprite, as an unprivileged user, from a checkpoint restored for every job. */
 export class Runner {
   private async url(p: string) { return `${await connector('runner')}/v1/sprites/failtrace-runner${p}`; }
-  /** A paused Sprite cannot be restored, and running anything wakes it. */
+  /** Closes the Sprite's own control socket to repository code, which could otherwise replace the clean checkpoint. Refuses to continue unless the lock is proven. */
+  private async lock() {
+    await this.exec(['sh', '-c', `chown root:root ${CONTROL} && chmod 600 ${CONTROL}`], { user: 'root' });
+    const r = await this.exec(['sh', '-c', `test -S ${CONTROL} && ! test -r ${CONTROL} && ! test -w ${CONTROL}`]);
+    if (r.exit_status !== 0) throw new UpstreamError('Runner', 500, 'the control socket could not be locked, so no repository code will run');
+  }
+  /** Locking first also wakes the Sprite: a paused one cannot be restored. */
   async reset() {
-    await this.exec(['true'], { timeoutMs: 45_000 });
+    await this.lock();
+    const list = await request('Runner', await this.url('/checkpoints'), { headers: HEAD }).then((r) => r.json()) as { id: string; create_time: string }[];
+    const base = list.find((c) => c.id === BASE);
+    if (!base || (BASE_AT && base.create_time !== BASE_AT)) throw new UpstreamError('Runner', 500, 'the clean checkpoint is missing or was replaced, so no repository code will run');
     await request('Runner', await this.url('/restore'), { method: 'POST', headers: HEAD, body: JSON.stringify({ id: BASE }), timeoutMs: 60_000 }).then((r) => r.text());
+    await this.lock();
   }
 
   async exec(argv: string[], o: { user?: string; dir?: string; env?: Record<string, string>; timeoutMs?: number } = {}): Promise<Exec> {

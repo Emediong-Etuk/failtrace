@@ -10,7 +10,7 @@ async function run(o: Opts | ReturnType<typeof world> = {}, j = job()) {
   const memory = new Memory(j.namespace); const report = await investigate(j, { gh: new GitHub(null), memory, runner: new Runner(), dir: w.dir }, (e) => events.push(e));
   return { report, remember: (s: 'unverified' | 'verified') => remember(memory, j, report, s) };
 }
-beforeEach(() => vi.resetModules()); afterEach(() => { vi.unstubAllGlobals(); w?.dispose(); });
+beforeEach(() => { vi.resetModules(); process.env.FAILTRACE_RUNNER_CHECKPOINT_AT = 'T0'; }); afterEach(() => { vi.unstubAllGlobals(); w?.dispose(); });
 
 describe('investigation engine (simulated services, real command execution)', () => {
   it('reproduces, diagnoses and validates a fix', async () => {
@@ -48,7 +48,10 @@ describe('attacks from repository content', () => {
     const { report: r } = await run({ replies: [answer([e])] }); expect(r.patch.status).toBe('none'); expect(r.patch.files).toEqual([]);
   });
   it('gives repository commands no credentials and an unprivileged user', async () => {
-    await run(); expect(w.execs.length).toBeGreaterThan(2); for (const e of w.execs) { expect(e.user).toBe('job'); expect(Object.keys(e.env ?? {}).join()).not.toMatch(/TOKEN|SECRET|KEY/); }
+    await run(); expect(w.execs.length).toBeGreaterThan(2); for (const e of w.execs) { expect(e.user === 'job' || e.argv.join(' ').includes('api.sock')).toBe(true); expect(Object.keys(e.env ?? {}).join()).not.toMatch(/TOKEN|SECRET|KEY/); }
+  });
+  it.each([['the control socket cannot be locked', { unlocked: true }], ['the clean checkpoint was replaced', { swapped: true }]])('runs no repository code when %s', async (_n, o) => {
+    const { report: r } = await run(o); expect(r.reproduction.status).toBe('not-attempted'); expect(r.patch.status).toBe('untested'); expect(w.execs.every((e) => e.argv.join(' ').includes('api.sock'))).toBe(true);
   });
   it('removes credentials found in logs from the report, the events and the model prompt', async () => {
     const t = 'ghp_' + 'A1b2C3d4E5'.repeat(4).slice(0, 36); const { report } = await run({ log: LOG.replace('110 !== 90', `110 !== 90 token ${t}`) });
