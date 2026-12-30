@@ -10,3 +10,5 @@ put /home/sprite/failtrace/agent.mjs 0644 < dist/agent.mjs
 # The file is sent over stdin, so the secret never appears in a process list. Only the agent's own user can read it.
 printf 'FAILTRACE_AGENT_SECRET=%s\nFAILTRACE_APP_URL=%s\nFAILTRACE_RUNNER_CHECKPOINT_AT=%s\nFAILTRACE_RUNNER_TOKEN=%s\nPORT=8080\n' "$AGENT_SECRET" "$APP_URL" "$CP_AT" "$RUNNER_TOKEN" | put /home/sprite/failtrace/env 0600
 fly sprites exec -s "$SPRITE" -- bash -lc 'cd ~/failtrace && sprite-env service delete http 2>/dev/null; sprite-env service register http --port 8080 --protocol http -- bash -lc "set -a; . /home/sprite/failtrace/env; set +a; exec node /home/sprite/failtrace/agent.mjs"'
+# Registering again does not replace a running process, so restart it to load the new code.
+fly sprites exec -s "$SPRITE" -- /.sprite/bin/sprite-env services restart http
