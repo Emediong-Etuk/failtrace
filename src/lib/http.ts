@@ -9,7 +9,7 @@ export const clientIp = (r: NextRequest) => r.headers.get('fly-client-ip') ?? 'l
 type Ctx = { params: Promise<Record<string, string>> };
 export function guard(fn: (r: NextRequest, p: Record<string, string>) => Promise<Response>) {
   return async (r: NextRequest, c: Ctx) => {
-    try { return await fn(r, await c.params); } catch (e) {
+    try { return await fn(r, (await c.params) ?? {}); } catch (e) {
       if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });
       if (e instanceof z.ZodError || e instanceof SyntaxError) return NextResponse.json({ error: 'That request is not valid.' }, { status: 400 });
       if (e && typeof e === 'object' && 'digest' in e) throw e;
@@ -24,7 +24,7 @@ export function authed(fn: (r: NextRequest, u: User, p: Record<string, string>) 
     const write = r.method !== 'GET';
     if (write && r.headers.get('origin') !== new URL(env.appUrl).origin) throw new HttpError(403, 'Cross-site request refused.');
     const u = await currentUser(); if (!u) throw new HttpError(401, 'Please sign in.');
-    if (write && !(await allowed(`w:${u.id}`, limit, 60))) throw new HttpError(429, 'Too many requests. Please wait a minute.');
+    if (write && !(await allowed(`w:${u.id}:${r.nextUrl.pathname.split("/").at(-1)!.replace(/^[0-9a-f-]{36}$/, "id")}`, limit, 60))) throw new HttpError(429, 'Too many requests. Please wait a minute.');
     for (const v of Object.values(p)) if (!z.uuid().safeParse(v).success) throw new HttpError(404, 'Not found.');
     return fn(r, u, p);
   });

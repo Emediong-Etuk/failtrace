@@ -4,6 +4,10 @@ const FORBIDDEN = [
   /^\.github\//, /^\.git(\/|$)/, /(^|\/)\.env/, /(^|\/)node_modules\//, /\.(pem|key|p12|pfx)$/, /(^|\/)\.npmrc$/, /(^|\/)\.husky\//,
   /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/,
 ];
+/** Tests and their runners decide whether a fix works, so a fix may never change them. */
+const JUDGES = [/(^|\/)(__tests__|__mocks__|__snapshots__|tests?|specs?|e2e|cypress)\//i, /\.(test|spec)\.[cm]?[jt]sx?$/i, /\.snap$/, /(^|\/)(vitest|jest|playwright|cypress|karma|eslint)\.(config|setup|workspace)\./i, /(^|\/)\.(eslintrc|mocharc)/];
+const scripts = (s: string) => { try { return JSON.stringify(JSON.parse(s).scripts ?? null); } catch { return 'unparsable'; } };
+const LOOSE = /"(strict\w*|no[A-Z]\w*|useUnknownInCatchVariables)"\s*:\s*false|"skipLibCheck"\s*:\s*true/;
 export function safeRepoPath(p: string): boolean {
   return p.length > 0 && p.length <= 300 && !p.startsWith('/') && !/[\\\0\r\n]/.test(p) && !p.split('/').some((s) => s === '' || s === '.' || s === '..');
 }
@@ -15,6 +19,7 @@ export function applyEdits(edits: Edit[], read: (p: string) => string | null): {
   for (const e of edits) {
     if (!safeRepoPath(e.path)) { errors.push(`unsafe path: ${JSON.stringify(e.path)}`); continue; }
     if (FORBIDDEN.some((re) => re.test(e.path))) { errors.push(`protected file: ${e.path}`); continue; }
+    if (JUDGES.some((re) => re.test(e.path))) { errors.push(`${e.path} is a test or test configuration, which a fix may not change; if the test itself is wrong, set "fix" to null and explain`); continue; }
     const before = files.get(e.path)?.before ?? read(e.path);
     if (before === null) { errors.push(`file not found: ${e.path}`); continue; }
     const cur = files.get(e.path)?.after ?? before;
@@ -25,6 +30,8 @@ export function applyEdits(edits: Edit[], read: (p: string) => string | null): {
     if (/\b(?:it|test|describe)\.(?:skip|todo)\b|\bx(?:it|describe)\(|@ts-(?:ignore|nocheck)|eslint-disable/.test(e.replace) && !/\b(?:it|test|describe)\.(?:skip|todo)\b|\bx(?:it|describe)\(|@ts-(?:ignore|nocheck)|eslint-disable/.test(e.find)) {
       errors.push(`edit to ${e.path} silences a check instead of fixing the cause`); continue;
     }
+    if (/(^|\/)package\.json$/.test(e.path) && scripts(before) !== scripts(after)) { errors.push(`edit to ${e.path} changes the scripts that check the fix`); continue; }
+    if (/tsconfig[^/]*\.json$/.test(e.path) && LOOSE.test(e.replace) && !LOOSE.test(e.find)) { errors.push(`edit to ${e.path} loosens type checking`); continue; }
     files.set(e.path, { path: e.path, before, after });
   }
   const out = [...files.values()].filter((f) => f.before !== f.after);

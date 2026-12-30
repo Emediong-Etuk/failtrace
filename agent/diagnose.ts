@@ -22,7 +22,7 @@ Method:
 - Look at the code before concluding. Use read_files (repository-relative paths) or grep (a literal string).
 - "observations" are facts shown by evidence. "hypotheses" are inferences. Cite evidence IDs such as "E1" for each; use only IDs you were given.
 - A past incident marked verified had its fix confirmed by CI. Check that it applies here before reusing it. An unverified one is only a hint.
-- Propose the smallest fix for the cause. Never delete, skip or weaken a test, silence a type or lint rule, or edit workflows or lockfiles. If the fix is outside the source files, set "fix" to null and explain.
+- Propose the smallest fix for the cause. Never change a test or its configuration (such edits are rejected), silence a type or lint rule, or edit workflows or lockfiles. If the fix is outside the source files, set "fix" to null and explain.
 - In "edits", "find" must be copied exactly from the file and occur once in it. Include enough surrounding text to make it unique.
 - State low confidence when evidence is thin. Fill unused fields with [], "" or null.`;
 
