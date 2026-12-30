@@ -6,7 +6,21 @@ FailTrace is an agent that investigates failed GitHub Actions runs. It reads the
 
 Built for Fly.io Hack-mas 2026.
 
-> **Status, 30 December 2026.** The web app is deployed at <https://failtrace.fly.dev>, and all 11 production checks that can run so far pass. No investigation has been started from the site yet. The engine has reproduced and correctly diagnosed one real GitHub Actions failure when started by hand. [The test report](docs/TEST_REPORT.md) lists exactly what has and has not been verified.
+**[Live app](https://failtrace.fly.dev)** · **[A real investigation, no account needed](https://failtrace.fly.dev/try/sample-investigation)** · **[Videos](https://failtrace.fly.dev/demo)** · **[Live status](https://failtrace.fly.dev/status)**
+
+## Seen working, 30 December 2026
+
+| | First failure | Same bug, different code |
+|---|---|---|
+| GitHub Actions run | [52825801801](https://github.com/Emediong-Etuk/failtrace-demo/actions/runs/52825801801) | [52830169694](https://github.com/Emediong-Etuk/failtrace-demo/actions/runs/52830169694) |
+| Started by | GitHub webhook | GitHub webhook |
+| Memory | No match | The first incident: same error, verified |
+| Reproduced on the runner | Yes | Yes |
+| Time to diagnosis | 15.9 s | 24.0 s |
+| Fix | One line, tests passed | A different line, tests passed |
+| Outcome | Approved, [draft PR](https://github.com/Emediong-Etuk/failtrace-demo/pull/1), CI passed, merged by a person | Waiting for a decision when recorded |
+
+Both bugs were put into a [small demo repository](https://github.com/Emediong-Etuk/failtrace-demo) on purpose. The failures, logs, fixes and pull request are real. The second run was not faster: remembering an incident adds evidence, and FailTrace still reproduces and tests every time. [The test report](docs/TEST_REPORT.md) lists what was checked and what was not.
 
 ## What it does
 
@@ -51,7 +65,7 @@ Tests expect a database at `postgres://ft:ft@127.0.0.1:5432/ft_test`, and **eras
 
 - **Agent Sprite** (`failtrace-agent`): keeps jobs on its own disk, so a restart resumes them, and sleeps when idle.
 - **Runner Sprite** (`failtrace-runner`): runs untrusted code, and is restored from a checkpoint before every job.
-- **Connectors**: GitHub, Pinecone and the language model are reached through Fly's gateway, so the agent never holds their keys.
+- **Connectors**: the agent reaches Pinecone and the language model through Fly's gateway and never holds their keys. FailTrace's own repository is read through a GitHub connector. Repositories you connect use the GitHub App, with one-hour tokens for a single repository, read-only until you approve a fix.
 - **Machine**: hosts the web app and stops when nobody is using it.
 
 ## How Pinecone is used
@@ -70,10 +84,11 @@ Repository code, logs and READMEs are treated as hostile. The [security report](
 - One investigation runs at a time.
 - A fix may not change tests, workflows or lockfiles. If one of those is the cause, FailTrace explains it and leaves the change to you.
 - Sign-in needs a GitHub account.
+- Tested live on two failures in one small repository. Larger projects will take longer and are less proven.
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/FLY_DEPLOYMENT.md) · [Security](docs/SECURITY.md) · [Tests](docs/TEST_REPORT.md)
+[Architecture](docs/ARCHITECTURE.md) · [Submission text](docs/SUBMISSION.md) · [Deployment](docs/FLY_DEPLOYMENT.md) · [Security](docs/SECURITY.md) · [Tests](docs/TEST_REPORT.md)
 
 ## Licence
 

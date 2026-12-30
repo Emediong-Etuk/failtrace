@@ -1,0 +1,109 @@
+WEBVTT
+
+00:00:00.600 --> 00:00:01.700
+A build goes red.
+
+00:00:01.980 --> 00:00:05.640
+Someone stops what they were doing, opens the run, and starts scrolling.
+
+00:00:05.920 --> 00:00:06.980
+Which step failed?
+
+00:00:07.260 --> 00:00:08.300
+Which commit did it?
+
+00:00:08.580 --> 00:00:10.210
+Does it even fail on my machine?
+
+00:00:10.840 --> 00:00:12.260
+Then comes the slow part.
+
+00:00:12.540 --> 00:00:13.590
+Check out the commit.
+
+00:00:13.870 --> 00:00:15.010
+Install everything.
+
+00:00:15.290 --> 00:00:16.140
+Reproduce it.
+
+00:00:16.420 --> 00:00:18.470
+Guess, change a line, push, and wait.
+
+00:00:18.750 --> 00:00:22.160
+And when it finally works, the answer lives in one person's head.
+
+00:00:22.440 --> 00:00:25.680
+So the next time it breaks, somebody starts again from zero.
+
+00:00:26.310 --> 00:00:30.904
+FailTrace is an agent that picks up a failed GitHub Actions run, and does that
+
+00:00:30.904 --> 00:00:31.670
+work for you.
+
+00:00:31.950 --> 00:00:37.060
+It reads the logs, searches its memory of past failures in that repository, and
+
+00:00:37.060 --> 00:00:40.230
+reproduces the problem in an isolated Fly Sprite.
+
+00:00:40.860 --> 00:00:45.043
+Then it explains the cause with evidence, writes a small patch, and runs the
+
+00:00:45.043 --> 00:00:47.410
+failing step again with that patch applied.
+
+00:00:47.690 --> 00:00:50.560
+What you get is a tested fix and a decision to make.
+
+00:00:50.840 --> 00:00:55.350
+Nothing is written to GitHub until you approve it, and FailTrace never merges.
+
+00:00:55.980 --> 00:00:57.120
+Here is a real one.
+
+00:00:57.400 --> 00:01:01.380
+We broke the discount code in a small demo shop on purpose, and pushed it.
+
+00:01:01.660 --> 00:01:05.570
+CI failed, GitHub told FailTrace, and it started by itself.
+
+00:01:06.200 --> 00:01:08.070
+It had the cause in sixteen seconds:
+
+00:01:08.350 --> 00:01:11.160
+the discount was being added instead of subtracted.
+
+00:01:11.440 --> 00:01:15.470
+It reproduced the same failure, changed one line, and the tests passed.
+
+00:01:15.750 --> 00:01:19.660
+A person approved it, and FailTrace opened a draft pull request.
+
+00:01:19.940 --> 00:01:22.210
+CI went green, and a person merged it.
+
+00:01:22.840 --> 00:01:25.810
+Then we brought the same bug back inside a small refactor.
+
+00:01:26.090 --> 00:01:30.762
+This time FailTrace recognised it, pulled up the verified fix, and wrote a new
+
+00:01:30.762 --> 00:01:32.320
+patch to fit the new code.
+
+00:01:32.950 --> 00:01:33.900
+That is the point.
+
+00:01:34.180 --> 00:01:38.240
+Every fix your team confirms makes the next failure quicker to understand.
+
+00:01:38.520 --> 00:01:39.400
+FailTrace.
+
+00:01:39.680 --> 00:01:42.250
+Trace the failure, prove the fix, and remember it.
+
+00:01:42.530 --> 00:01:46.790
+You can open the full investigation at failtrace dot fly dot dev.
