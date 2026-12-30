@@ -1,3 +1,4 @@
+import { prTitle } from '../../shared/title';
 import { audit, one, q, allowed } from './db';
 import { agent, dispatch, namespace } from './agent';
 import { repoApi, GitHubError } from './githubApp';
@@ -103,7 +104,7 @@ export async function decide(u: { id: string }, id: string, decision: 'approve' 
   // Claim it first, so two clicks cannot open two pull requests.
   if (!(await one("UPDATE investigations SET fix_status = 'creating' WHERE id = $1 AND fix_status = 'proposed' RETURNING id", [id]))) throw new HttpError(409, 'This fix has already been reviewed.');
   try {
-    const args = { repo: repo.full_name, base: i.report.run.branch, baseSha: i.report.run.sha, investigationId: id, title: `fix: ${(i.report.diagnosis.summary.split(/(?<=\.)\s/)[0] ?? '').replace(/[\r\n@]/g, ' ').replace(/\.$/, '').slice(0, 100)}`, body: prBody(i, i.report), files: i.report.patch.files.map((f) => ({ path: f.path, after: f.after })) };
+    const args = { repo: repo.full_name, base: i.report.run.branch, baseSha: i.report.run.sha, investigationId: id, title: prTitle(i.report.diagnosis.summary), body: prBody(i, i.report), files: i.report.patch.files.map((f) => ({ path: f.path, after: f.after })) };
     const pr = repo.access === 'connector' ? await agent('POST', '/pr', args, 60_000) : await createDraftPr(await repoApi(num(repo), 'write'), args);
     await q("UPDATE investigations SET fix_status = 'approved', pr_url = $2, pr_number = $3, pr_branch = $4 WHERE id = $1", [id, pr.url, pr.number, pr.branch]);
     await q("INSERT INTO approvals (investigation_id, user_id, decision) VALUES ($1,$2,'approved') ON CONFLICT DO NOTHING", [id, u.id]);
