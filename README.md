@@ -6,7 +6,7 @@ FailTrace is an agent that investigates failed GitHub Actions runs. It reads the
 
 Built for Fly.io Hack-mas 2026.
 
-> **Status, 30 December 2026.** The web app is deployed at <https://failtrace.fly.dev>, but it cannot reach the agent yet, so investigations cannot be started from it. The engine has reproduced and correctly diagnosed one real GitHub Actions failure when started by hand. [The test report](docs/TEST_REPORT.md) lists exactly what has and has not been verified.
+> **Status, 30 December 2026.** The web app is deployed at <https://failtrace.fly.dev>, and all 11 production checks that can run so far pass. No investigation has been started from the site yet. The engine has reproduced and correctly diagnosed one real GitHub Actions failure when started by hand. [The test report](docs/TEST_REPORT.md) lists exactly what has and has not been verified.
 
 ## What it does
 

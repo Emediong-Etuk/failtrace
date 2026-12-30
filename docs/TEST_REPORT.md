@@ -19,7 +19,7 @@ Run on 2026-12-30 on Linux, Node 22 and PostgreSQL 16. Commands: `npm test`, `np
 | Pinecone returns the right record first | Pass: dense 0.40 s, sparse 0.09 s (target under 5 s) |
 | Runner restore, install and failing test | Pass: 2.5 s, 9.7 s and 1.5 s, on a small Vitest project |
 | Engine on the agent Sprite, real failure ([run 52806062527](https://github.com/Emediong-Etuk/failtrace/actions/runs/52806062527)) | Pass: the same error was reproduced in the runner, and the correct cause (two copies of `playwright-core`) was found in 30.7 s against a target of 2 minutes. Pinecone took 0.29 s. It proposed no fix, since the change belongs in the lockfile. Started by hand, not through the web app |
-| Web app on Fly with its production database | Pass: `/api/health` answers |
+| `npm run verify` against production, commit `08e0a60` | 11 passed, 0 failed, 4 skipped until a real investigation and sample exist |
 
 ## Defects these tests found, all fixed
 
@@ -38,4 +38,4 @@ These need the live deployment. They are not claimed anywhere else as done.
 - The same failure investigated twice, with the verified incident retrieved
 - A draft pull request opened through the live product
 - GitHub App sign-in and webhooks against real GitHub
-- `npm run verify` against production
+- The four production checks that need a finished investigation
