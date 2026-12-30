@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@theme inline {
+  --font-sans: var(--font-geist-sans); --font-mono: var(--font-geist-mono);
+  --color-bg: #0a0b0d; --color-panel: #101216; --color-raised: #161920; --color-line: #23272f; --color-ink: #e8eaee; --color-dim: #9aa2ae; --color-faint: #7d8592;
+  --color-ok: #4cc38a; --color-bad: #f2726f; --color-warn: #e5a84b; --color-info: #8fb4ff;
+}
+@layer base {
+  html { color-scheme: dark; background: var(--color-bg); }
+  body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; } p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; border-radius: 4px; }
+  button:not(:disabled), summary { cursor: pointer; }
+}
+@layer components {
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-raised px-4 text-sm font-medium text-ink transition-colors hover:border-faint disabled:opacity-50; }
+  .btn-main { @apply border-transparent bg-ink text-bg hover:bg-white; }
+  .panel { @apply rounded-xl border border-line bg-panel; }
+  .field { @apply min-h-10 w-full rounded-lg border border-line bg-bg px-3 text-sm text-ink placeholder:text-faint; }
+}
+@keyframes pulse-dot { 50% { opacity: .35; } } .live-dot { animation: pulse-dot 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

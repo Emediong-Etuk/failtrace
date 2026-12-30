@@ -1,0 +1,9 @@
+import { q } from '@/lib/db';
+import { requireUser } from '@/lib/session';
+import { Badge, Empty, Head } from '@/components/ui';
+export const metadata = { title: 'Agent activity' };
+export default async function Page() {
+  const u = await requireUser(); const rows = await q('SELECT a.*, r.full_name FROM audit a LEFT JOIN repositories r ON r.id = a.repository_id WHERE a.user_id = $1 ORDER BY a.at DESC LIMIT 200', [u.id]);
+  return <><Head title="Agent activity">The audit log for your account. The database refuses to change or delete these records.</Head>
+    {rows.length ? <div className="panel overflow-x-auto" tabIndex={0} role="region" aria-label="Audit log"><table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-line text-xs text-faint"><tr>{['Time (UTC)', 'Action', 'Result', 'Repository', 'Run', 'Reference'].map((h) => <th key={h} scope="col" className="px-4 py-3 font-medium">{h}</th>)}</tr></thead><tbody className="divide-y divide-line">{rows.map((a) => <tr key={a.event_id}><td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs tabular-nums text-dim">{a.at.toISOString().replace('T', ' ').slice(0, 19)}</td><td className="px-4 py-2.5 font-mono text-xs">{a.action}</td><td className="px-4 py-2.5"><Badge tone={a.result === 'failure' ? 'bad' : a.result === 'warning' ? 'warn' : a.result === 'success' ? 'ok' : 'dim'}>{a.result}</Badge></td><td className="px-4 py-2.5 font-mono text-xs text-dim">{a.full_name}</td><td className="px-4 py-2.5 font-mono text-xs text-dim">{a.run_id}</td><td className="max-w-52 truncate px-4 py-2.5 font-mono text-xs text-faint" title={a.provider_ref ?? a.evidence_ref ?? ''}>{a.provider_ref ?? a.evidence_ref}</td></tr>)}</tbody></table></div> : <Empty title="No activity yet">Everything the agent does for you is recorded here.</Empty>}</>;
+}
